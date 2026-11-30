@@ -49,6 +49,8 @@ button:disabled{opacity:.45;cursor:default}
 #done{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums}
 #done small{font-size:20px;color:var(--soft);font-weight:400}
 #error{color:#c5221f;text-align:center;margin-top:14px}
+/* Même rendu qu'un zoom navigateur à 150 %, seulement sur les écrans assez larges pour garder 2 colonnes. */
+@media(min-width:1050px){html{zoom:1.5}}
 @media(max-width:700px){.grid{grid-template-columns:1fr}textarea,#result{height:140px}}
 </style>
 </head>

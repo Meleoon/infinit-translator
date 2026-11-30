@@ -169,22 +169,27 @@ const realHops = n => Math.max(12, Math.min(18, Math.round(10 + n / 50)));
 // Google traduit maintenant trop bien une phrase entière : on lui envoie un mot par ligne,
 // chaque ligne est traduite sans contexte, d'où les contresens. Une seule requête par étape.
 // mode "whole" : phrase entière (retour final, lisible) ; mode "alt" : pour chaque mot,
-// un sens possible tiré au hasard parmi ceux que Google propose au lieu du plus probable.
+// un sens possible tiré au hasard parmi ceux que Google propose au lieu du plus probable ;
+// mode "dict" (mots seuls) : texte non découpé, un mot du dictionnaire Google tiré au hasard
+// (sable → grit → gravier…), le mot dérive de proche en proche tout en restant court.
 // shortcut: adresse non officielle de Google, sans garantie ; MyMemory prend le relais si elle tombe.
 async function google(text, from, to, mode) {
-  const words = mode !== "whole" && /\s/.test(text) ? text.split(/\s+/) : [text];
-  const url = new URL("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dt=at");
+  // Google n'a de dictionnaire que vers ou depuis l'anglais : le mot y passe en coulisse (un tirage de plus).
+  if (mode === "dict" && from !== "en" && to !== "en") { text = await google(text, from, "en", mode); from = "en"; }
+  const words = mode !== "whole" && mode !== "dict" && /\s/.test(text) ? text.split(/\s+/) : [text];
+  const url = new URL("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dt=at&dt=bd");
   url.searchParams.set("sl", from);
   url.searchParams.set("tl", to);
   url.searchParams.set("q", words.join("\n"));
   const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+  if (res.status === 429) googleBlocked = true; // trop de requêtes : on n'insiste plus pendant cette visite
   if (!res.ok) throw new Error("echec");
   const data = await res.json();
+  const rand = a => a[Math.floor(Math.random() * a.length)];
+  const dict = mode === "dict" && Array.isArray(data[1]) ? data[1].flatMap(e => e[1] || []) : [];
   const alts = mode === "alt" && Array.isArray(data[5]) ? data[5].filter(s => s[2] && s[2].length) : [];
-  const pick = a => a.splice(Math.floor(Math.random() * a.length), 1)[0][0];
-  // Mot seul : on garde deux de ses sens, il devient une expression que le mot à mot fera dérailler.
-  const out = (alts.length
-    ? alts.map(s => words.length === 1 && s[2].length > 1 ? pick(s[2]) + " " + pick(s[2]) : pick(s[2])).join(" ")
+  const out = (dict.length ? rand(dict)
+    : alts.length ? alts.map(s => rand(s[2])[0]).join(" ")
     : data[0].map(s => s[0]).join("").split("\n").map(s => s.trim()).filter(Boolean).join(" ")
   ).replace(/(^|\s)((?:\S+\s+){0,5}?\S+)(\s+\2(?=\s|$))+/giu, "$1$2"); // « je je je » → « je », « a b a b » → « a b »
   if (!out || out.length > 600) throw new Error("echec");
@@ -199,8 +204,9 @@ function fixMojibake(s) {
   catch { return s; }
 }
 
+let googleBlocked = false;
 async function translate(text, from, to, mode) {
-  try { return await google(text, from, to, mode); } catch {}
+  if (!googleBlocked) try { return await google(text, from, to, mode); } catch {}
   const url = new URL("https://api.mymemory.translated.net/get");
   url.searchParams.set("q", text);
   url.searchParams.set("langpair", from + "|" + to);
@@ -279,7 +285,8 @@ async function spin() {
   $("out").classList.add("rolling");
   $("meter").style.visibility = "visible";
 
-  const hops = realHops(total);
+  // Mot seul : chaque étape fait 2 requêtes (passage par l'anglais), donc moins d'étapes pour garder la même durée.
+  const hops = /\s/.test(start) ? realHops(total) : Math.round(realHops(total) * 0.6);
   // Mot seul en minuscules : sinon Google garde « Pierre » comme un prénom, sans le traduire.
   let queue = [], text = /\s/.test(start) ? start : start.toLowerCase(), lang = "fr", shown = 0, target = 0, fails = 0, success = 0;
   setCount(0, total);
@@ -306,11 +313,12 @@ async function spin() {
       const next = queue.pop(), code = next[0];
       try {
         // Le mot à mot fait gonfler la phrase : trop longue, on la traduit d'un bloc pour la resserrer.
-        // Mot seul : limite stricte, sinon le résultat devient une phrase entière.
-        const big = text.length > (/\s/.test(start) ? start.length * 2 + 30 : 25);
-        // Un mot seul n'a pas de contexte à perdre : seul le sens tiré au hasard le fait dériver, donc plus souvent.
-        const alt = /\s/.test(text) ? success % 4 === 3 : success % 2 === 1;
-        text = await translate(text, lang, code, big ? "whole" : alt ? "alt" : undefined);
+        // Mot seul : dictionnaire à chaque étape. Phrase : mot à mot, un sens au hasard une étape sur quatre,
+        // et traduite d'un bloc si elle a trop gonflé.
+        const mode = !/\s/.test(start) ? "dict"
+          : text.length > start.length * 2 + 30 ? "whole"
+          : success % 4 === 3 ? "alt" : undefined;
+        text = await translate(text, lang, code, mode);
         lang = code; fails = 0; success++;
         pool.push([text, next]);
         if (pool.length === 2 && pool[0][1] === FR) turn = 1;

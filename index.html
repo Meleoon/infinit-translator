@@ -110,31 +110,80 @@ const LANGS = [
   ["hy","Arménien","🇦🇲"],
   ["pl","Polonais","🇵🇱"],
   ["id","Indonésien","🇮🇩"],
-  ["et","Estonien","🇪🇪"]
+  ["et","Estonien","🇪🇪"],
+  ["de","Allemand","🇩🇪"],
+  ["es","Espagnol","🇪🇸"],
+  ["it","Italien","🇮🇹"],
+  ["pt","Portugais","🇵🇹"],
+  ["nl","Néerlandais","🇳🇱"],
+  ["sv","Suédois","🇸🇪"],
+  ["no","Norvégien","🇳🇴"],
+  ["da","Danois","🇩🇰"],
+  ["uk","Ukrainien","🇺🇦"],
+  ["ro","Roumain","🇷🇴"],
+  ["bg","Bulgare","🇧🇬"],
+  ["sr","Serbe","🇷🇸"],
+  ["hr","Croate","🇭🇷"],
+  ["cs","Tchèque","🇨🇿"],
+  ["sk","Slovaque","🇸🇰"],
+  ["lt","Lituanien","🇱🇹"],
+  ["lv","Letton","🇱🇻"],
+  ["sq","Albanais","🇦🇱"],
+  ["mt","Maltais","🇲🇹"],
+  ["ga","Irlandais","🇮🇪"],
+  ["eu","Basque","🟥"],
+  ["fa","Persan","🇮🇷"],
+  ["ur","Ourdou","🇵🇰"],
+  ["bn","Bengali","🇧🇩"],
+  ["ne","Népalais","🇳🇵"],
+  ["si","Cingalais","🇱🇰"],
+  ["ta","Tamoul","🇮🇳"],
+  ["mn","Mongol","🇲🇳"],
+  ["km","Khmer","🇰🇭"],
+  ["lo","Lao","🇱🇦"],
+  ["my","Birman","🇲🇲"],
+  ["ms","Malais","🇲🇾"],
+  ["tl","Filipino","🇵🇭"],
+  ["haw","Hawaïen","🌺"],
+  ["mi","Maori","🇳🇿"],
+  ["sm","Samoan","🇼🇸"],
+  ["am","Amharique","🇪🇹"],
+  ["so","Somali","🇸🇴"],
+  ["yo","Yoruba","🇳🇬"],
+  ["mg","Malgache","🇲🇬"],
+  ["ht","Créole haïtien","🇭🇹"],
+  ["kk","Kazakh","🇰🇿"],
+  ["uz","Ouzbek","🇺🇿"],
+  ["az","Azéri","🇦🇿"],
+  ["la","Latin","🏛️"],
+  ["eo","Espéranto","💚"]
 ];
 const FR = ["fr","Français","🇫🇷"];
-const SHOWN = 5;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let running = false, finalText = "", labelTimer;
 
-// Nombre réel de traductions : 100 → 8, 200 → 10, 300 et plus → 12.
-// Le mot à mot rend le résultat absurde en peu d'étapes, inutile d'en faire plus.
-const realHops = n => Math.max(8, Math.min(12, Math.round(6 + n / 50)));
+// Nombre réel de traductions : 100 → 12, 200 → 14, 300 → 16, 400 et plus → 18.
+const realHops = n => Math.max(12, Math.min(18, Math.round(10 + n / 50)));
 
 // Google traduit maintenant trop bien une phrase entière : on lui envoie un mot par ligne,
 // chaque ligne est traduite sans contexte, d'où les contresens. Une seule requête par étape.
+// mode "whole" : phrase entière (retour final, lisible) ; mode "alt" : pour chaque mot,
+// un sens possible tiré au hasard parmi ceux que Google propose au lieu du plus probable.
 // shortcut: adresse non officielle de Google, sans garantie ; MyMemory prend le relais si elle tombe.
-async function google(text, from, to, whole) {
-  const words = !whole && /\s/.test(text) ? text.split(/\s+/) : [text];
-  const url = new URL("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t");
+async function google(text, from, to, mode) {
+  const words = mode !== "whole" && /\s/.test(text) ? text.split(/\s+/) : [text];
+  const url = new URL("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dt=at");
   url.searchParams.set("sl", from);
   url.searchParams.set("tl", to);
   url.searchParams.set("q", words.join("\n"));
   const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
   if (!res.ok) throw new Error("echec");
   const data = await res.json();
-  const out = data[0].map(s => s[0]).join("").split("\n").map(s => s.trim()).filter(Boolean).join(" ");
+  const alts = mode === "alt" && Array.isArray(data[5]) ? data[5].filter(s => s[2] && s[2].length) : [];
+  const out = alts.length
+    ? alts.map(s => s[2][Math.floor(Math.random() * s[2].length)][0]).join(" ")
+    : data[0].map(s => s[0]).join("").split("\n").map(s => s.trim()).filter(Boolean).join(" ");
   if (!out || out.length > 600) throw new Error("echec");
   return out;
 }
@@ -147,8 +196,8 @@ function fixMojibake(s) {
   catch { return s; }
 }
 
-async function translate(text, from, to, whole) {
-  try { return await google(text, from, to, whole); } catch {}
+async function translate(text, from, to, mode) {
+  try { return await google(text, from, to, mode); } catch {}
   const url = new URL("https://api.mymemory.translated.net/get");
   url.searchParams.set("q", text);
   url.searchParams.set("langpair", from + "|" + to);
@@ -251,10 +300,9 @@ async function spin() {
       if (!queue.length) queue = shuffled().filter(l => l[0] !== lang);
       const next = queue.pop(), code = next[0];
       try {
-        text = await translate(text, lang, code);
+        text = await translate(text, lang, code, success % 4 === 3 ? "alt" : undefined);
         lang = code; fails = 0; success++;
-        // L'animation ne montre que 5 langues, la chaîne réelle les parcourt toutes.
-        if (pool.length <= SHOWN) pool.push([text, next]);
+        pool.push([text, next]);
         if (pool.length === 2 && pool[0][1] === FR) turn = 1;
       } catch (e) {
         if (e.message === "quota" || ++fails >= 5) throw e;
@@ -262,7 +310,7 @@ async function spin() {
     };
     const backToFrench = async () => {
       if (lang === "fr") return;
-      text = await translate(text, lang, "fr", true); // phrase entière : absurde mais lisible
+      text = await translate(text, lang, "fr", "whole"); // phrase entière : absurde mais lisible
       lang = "fr";
     };
 

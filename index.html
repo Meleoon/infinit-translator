@@ -52,7 +52,8 @@ button:disabled{opacity:.45;cursor:default}
 #error{color:#c5221f;text-align:center;margin-top:14px}
 /* Même rendu qu'un zoom navigateur à 150 %, seulement sur les écrans assez larges pour garder 2 colonnes. */
 @media(min-width:1050px){html{zoom:1.5}}
-@media(min-width:1320px){html{zoom:1.875}}
+/* À ce zoom, cartes moins hautes pour que le compteur tienne dans un écran 1080p avec la barre du navigateur. */
+@media(min-width:1320px){html{zoom:1.875}textarea,#result{height:120px}main{padding-top:14px;padding-bottom:8px}#go{margin-top:16px}#meter{margin-top:12px}}
 @media(max-width:700px){.grid{grid-template-columns:1fr}textarea,#result{height:140px}}
 </style>
 </head>

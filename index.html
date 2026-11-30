@@ -330,7 +330,7 @@ async function spin() {
     }
     await backToFrench();
     // Si on retombe sur le texte de départ, on repart pour quelques tours.
-    for (let extra = 0; extra < 3 && same(text, start); extra++) {
+    for (let extra = 0; extra < 1 && same(text, start); extra++) { // une seule relance : au-delà, la partie devient trop longue
       for (let i = 0; i < 4; i++) await step();
       await backToFrench();
     }

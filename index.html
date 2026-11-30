@@ -150,6 +150,14 @@ async function translateLocal(text, from, to) {
   return out.trim();
 }
 
+// MyMemory renvoie parfois de l'UTF-8 lu comme du Latin-1 (« ×¢×•×œ× » au lieu de « עולם »).
+const MOJIBAKE = /[\u0080-\u009f]|[ÃÂ×ØÙÐÑ][\u0080-¿]/;
+function fixMojibake(s) {
+  if (!MOJIBAKE.test(s) || /[^\u0000-ÿ]/.test(s)) return s;
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, c => c.charCodeAt(0))); }
+  catch { return s; }
+}
+
 async function translate(text, from, to) {
   if (useLocal) return translateLocal(text, from, to);
   const url = new URL("https://api.mymemory.translated.net/get");
@@ -162,8 +170,8 @@ async function translate(text, from, to) {
   const raw = data.responseData && data.responseData.translatedText;
   if (Number(data.responseStatus) === 429 || /MYMEMORY WARNING/i.test(raw || "")) throw new Error("quota");
   if (Number(data.responseStatus) !== 200 || !raw) throw new Error("echec");
-  const clean = new DOMParser().parseFromString(raw, "text/html").body.textContent.trim();
-  if (!clean || new TextEncoder().encode(clean).length > 480) throw new Error("echec");
+  const clean = fixMojibake(new DOMParser().parseFromString(raw, "text/html").body.textContent.trim());
+  if (!clean || new TextEncoder().encode(clean).length > 480 || MOJIBAKE.test(clean)) throw new Error("echec");
   return clean;
 }
 

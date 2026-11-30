@@ -48,7 +48,6 @@ button:disabled{opacity:.45;cursor:default}
 #meter{max-width:520px;margin:22px auto 0;text-align:center;visibility:hidden}
 #done{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums}
 #done small{font-size:20px;color:var(--soft);font-weight:400}
-#engine{text-align:center;margin-top:12px;font-size:12px;color:var(--soft)}
 #error{color:#c5221f;text-align:center;margin-top:14px}
 @media(max-width:700px){.grid{grid-template-columns:1fr}textarea,#result{height:140px}}
 </style>
@@ -79,7 +78,6 @@ button:disabled{opacity:.45;cursor:default}
     </section>
   </div>
   <button id="go">Traduire</button>
-  <p id="engine"></p>
   <p id="error" role="alert"></p>
   <div id="meter"><div id="done">0</div></div>
 </main>
@@ -89,7 +87,6 @@ button:disabled{opacity:.45;cursor:default}
 const EMAIL = "";
 
 const LANGS = [
-  ["en","Anglais","🇬🇧"],
   ["ja","Japonais","🇯🇵"],
   ["ar","Arabe","🇸🇦"],
   ["ru","Russe","🇷🇺"],
@@ -119,35 +116,25 @@ const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let running = false, finalText = "", labelTimer;
 
-// Nombre réel de traductions : 100 → 25, 200 → 35, 300 → 43, plafond 50.
-const realHops = n => Math.max(10, Math.min(50, Math.round(2.5 * Math.sqrt(n))));
+// Nombre réel de traductions : 100 → 8, 200 → 10, 300 et plus → 12.
+// Le mot à mot rend le résultat absurde en peu d'étapes, inutile d'en faire plus.
+const realHops = n => Math.max(8, Math.min(12, Math.round(6 + n / 50)));
 
-// Traducteur intégré à Chrome / Edge (ordinateur) : sur l'appareil, sans quota.
-// Il ne charge que les paires avec l'anglais, qui sert de relais.
-const LOCAL = ["fr","ja","ar","ru","zh","ko","tr","hi"];
-const packs = {};
-let useLocal = false;
-
-function prepareLocal() { // à appeler directement au clic (exigé pour télécharger)
-  if (!("Translator" in self)) return Promise.resolve(false);
-  const pairs = LOCAL.flatMap(c => [[c, "en"], ["en", c]]);
-  return Promise.all(pairs.map(([a, b]) => {
-    const key = a + "|" + b;
-    packs[key] ||= Promise.resolve()
-      .then(() => self.Translator.create({ sourceLanguage: a, targetLanguage: b }));
-    packs[key].catch(() => delete packs[key]);
-    return packs[key];
-  })).then(() => true, () => false);
-}
-
-async function translateLocal(text, from, to) {
-  const code = c => c === "zh-CN" ? "zh" : c;
-  const run = async (t, a, b) => (await packs[a + "|" + b]).translate(t);
-  let out = text;
-  if (from !== "en" && to !== "en") out = await run(await run(out, code(from), "en"), "en", code(to));
-  else out = await run(out, code(from), code(to));
-  if (!out.trim()) throw new Error("echec");
-  return out.trim();
+// Google traduit maintenant trop bien une phrase entière : on lui envoie un mot par ligne,
+// chaque ligne est traduite sans contexte, d'où les contresens. Une seule requête par étape.
+// shortcut: adresse non officielle de Google, sans garantie ; MyMemory prend le relais si elle tombe.
+async function google(text, from, to, whole) {
+  const words = !whole && /\s/.test(text) ? text.split(/\s+/) : [text];
+  const url = new URL("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t");
+  url.searchParams.set("sl", from);
+  url.searchParams.set("tl", to);
+  url.searchParams.set("q", words.join("\n"));
+  const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+  if (!res.ok) throw new Error("echec");
+  const data = await res.json();
+  const out = data[0].map(s => s[0]).join("").split("\n").map(s => s.trim()).filter(Boolean).join(" ");
+  if (!out || out.length > 600) throw new Error("echec");
+  return out;
 }
 
 // MyMemory renvoie parfois de l'UTF-8 lu comme du Latin-1 (« ×¢×•×œ× » au lieu de « עולם »).
@@ -158,8 +145,8 @@ function fixMojibake(s) {
   catch { return s; }
 }
 
-async function translate(text, from, to) {
-  if (useLocal) return translateLocal(text, from, to);
+async function translate(text, from, to, whole) {
+  try { return await google(text, from, to, whole); } catch {}
   const url = new URL("https://api.mymemory.translated.net/get");
   url.searchParams.set("q", text);
   url.searchParams.set("langpair", from + "|" + to);
@@ -176,7 +163,7 @@ async function translate(text, from, to) {
 }
 
 function shuffled() {
-  const a = LANGS.filter(l => !useLocal || l[0] === "en" || LOCAL.includes(l[0] === "zh-CN" ? "zh" : l[0]));
+  const a = [...LANGS];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
@@ -233,14 +220,10 @@ async function spin() {
   const total = clamp(parseInt($("count").value, 10));
   $("count").value = total;
   running = true;
-  const ready = prepareLocal();
   document.querySelectorAll("#up, #down, #count, #go, #input, #clear, #copy").forEach(e => e.disabled = true);
   $("out").classList.add("rolling");
   $("meter").style.visibility = "visible";
 
-  // Si les packs ne sont pas prêts en 3 s (premier téléchargement), on passe par MyMemory.
-  useLocal = await Promise.race([ready, sleep(3000).then(() => false)]);
-  $("engine").textContent = useLocal ? "⚡ Traducteur intégré au navigateur" : "Traduction en ligne (MyMemory)";
   const hops = realHops(total);
   let queue = [], text = start, lang = "fr", shown = 0, target = 0, fails = 0, success = 0;
   setCount(0, total);
@@ -277,7 +260,7 @@ async function spin() {
     };
     const backToFrench = async () => {
       if (lang === "fr") return;
-      text = await translate(text, lang, "fr");
+      text = await translate(text, lang, "fr", true); // phrase entière : absurde mais lisible
       lang = "fr";
     };
 

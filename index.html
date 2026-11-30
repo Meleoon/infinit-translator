@@ -181,9 +181,12 @@ async function google(text, from, to, mode) {
   if (!res.ok) throw new Error("echec");
   const data = await res.json();
   const alts = mode === "alt" && Array.isArray(data[5]) ? data[5].filter(s => s[2] && s[2].length) : [];
-  const out = alts.length
-    ? alts.map(s => s[2][Math.floor(Math.random() * s[2].length)][0]).join(" ")
-    : data[0].map(s => s[0]).join("").split("\n").map(s => s.trim()).filter(Boolean).join(" ");
+  const pick = a => a.splice(Math.floor(Math.random() * a.length), 1)[0][0];
+  // Mot seul : on garde deux de ses sens, il devient une expression que le mot à mot fera dérailler.
+  const out = (alts.length
+    ? alts.map(s => words.length === 1 && s[2].length > 1 ? pick(s[2]) + " " + pick(s[2]) : pick(s[2])).join(" ")
+    : data[0].map(s => s[0]).join("").split("\n").map(s => s.trim()).filter(Boolean).join(" ")
+  ).replace(/(^|\s)((?:\S+\s+){0,5}?\S+)(\s+\2(?=\s|$))+/giu, "$1$2"); // « je je je » → « je », « a b a b » → « a b »
   if (!out || out.length > 600) throw new Error("echec");
   return out;
 }
@@ -259,9 +262,10 @@ function setCount(value, total) {
 const clamp = n => Math.max(10, Math.min(9999, n || 200));
 const nudge = d => { if (!running) $("count").value = clamp((parseInt($("count").value, 10) || 200) + d); };
 
+// Résultat trop proche du départ : identique, ou, pour un mot seul, le mot est toujours là.
 const same = (a, b) => {
   const n = s => s.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
-  return n(a) === n(b);
+  return n(a) === n(b) || (!/\s/.test(b.trim()) && n(a).includes(n(b)));
 };
 
 async function spin() {
@@ -276,7 +280,8 @@ async function spin() {
   $("meter").style.visibility = "visible";
 
   const hops = realHops(total);
-  let queue = [], text = start, lang = "fr", shown = 0, target = 0, fails = 0, success = 0;
+  // Mot seul en minuscules : sinon Google garde « Pierre » comme un prénom, sans le traduire.
+  let queue = [], text = /\s/.test(start) ? start : start.toLowerCase(), lang = "fr", shown = 0, target = 0, fails = 0, success = 0;
   setCount(0, total);
   // Le rouleau tourne sans arrêt avec les traductions déjà obtenues.
   const pool = [[start, FR]];
@@ -300,7 +305,11 @@ async function spin() {
       if (!queue.length) queue = shuffled().filter(l => l[0] !== lang);
       const next = queue.pop(), code = next[0];
       try {
-        text = await translate(text, lang, code, success % 4 === 3 ? "alt" : undefined);
+        // Le mot à mot fait gonfler la phrase : trop longue, on la traduit d'un bloc pour la resserrer.
+        const big = text.length > start.length * 2 + 30;
+        // Un mot seul n'a pas de contexte à perdre : seul le sens tiré au hasard le fait dériver, donc plus souvent.
+        const alt = /\s/.test(text) ? success % 4 === 3 : success % 2 === 1;
+        text = await translate(text, lang, code, big ? "whole" : alt ? "alt" : undefined);
         lang = code; fails = 0; success++;
         pool.push([text, next]);
         if (pool.length === 2 && pool[0][1] === FR) turn = 1;

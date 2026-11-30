@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infinit Translator</title>
+<meta name="description" content="Traduis une phrase des centaines de fois à travers le monde et découvre ce qu'il en reste en revenant au français.">
+<meta name="theme-color" content="#4285f4">
+<meta property="og:title" content="Infinit Translator">
+<meta property="og:description" content="Traduis une phrase des centaines de fois et découvre ce qu'il en reste.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cg%20fill%3D%22none%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke%3D%22%234285F4%22%20d%3D%22M32%2032C27%2025%2023%2021%2017%2021C11%2021%207%2026%207%2032%22/%3E%3Cpath%20stroke%3D%22%2334A853%22%20d%3D%22M7%2032C7%2038%2011%2043%2017%2043C23%2043%2027%2039%2032%2032%22/%3E%3Cpath%20stroke%3D%22%23FBBC05%22%20d%3D%22M32%2032C37%2039%2041%2043%2047%2043C53%2043%2057%2038%2057%2032%22/%3E%3Cpath%20stroke%3D%22%23EA4335%22%20d%3D%22M57%2032C57%2026%2053%2021%2047%2021C41%2021%2037%2025%2032%2032%22/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Noto+Color+Emoji&display=swap">
+<style>
+:root{--blue:#4285f4;--red:#ea4335;--yellow:#fbbc05;--green:#34a853;--ink:#202124;--soft:#5f6368;--line:#e3e6ea}
+*{box-sizing:border-box;margin:0}
+body{font-family:Roboto,Arial,sans-serif;color:var(--ink);background:#f8f9fb;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;background:#fff;border-bottom:3px solid;border-image:linear-gradient(90deg,var(--blue) 25%,var(--red) 25% 50%,var(--yellow) 50% 75%,var(--green) 75%) 1}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand svg{width:42px;height:42px;flex:none}
+h1{font-size:20px;font-weight:500;color:var(--soft);line-height:1.1}
+h1 b{display:block;font-weight:700;color:var(--ink)}
+.spins{display:flex;align-items:center;gap:8px;flex:none;font-size:12px;color:var(--soft);font-weight:500}
+.stepper{display:flex;flex-direction:column;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px #0000000d;touch-action:none}
+.stepper:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px #4285f433}
+.stepper button{border:0;background:none;color:var(--blue);font-size:11px;width:72px;height:19px;cursor:pointer}
+#count{width:72px;border:0;outline:0;text-align:center;font:700 22px Roboto,Arial,sans-serif;color:var(--ink);background:transparent}
+main{max-width:1100px;margin:0 auto;padding:20px 14px 32px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px #3c40430f;display:flex;flex-direction:column;overflow:hidden;min-width:0;transition:box-shadow .3s,border-color .3s}
+.card.rolling{border-color:var(--blue);box-shadow:0 0 0 4px #4285f426,0 10px 30px #4285f433}
+.lang{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--line);font-weight:500;color:var(--blue)}
+.flag{font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:22px;line-height:1}
+textarea,#result{height:200px;width:100%;border:0;outline:0;resize:none;background:transparent;font-family:inherit;font-size:22px;line-height:1.4;color:inherit}
+textarea{padding:18px}
+#result{position:relative;overflow:hidden}
+.card.rolling #result{-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+.item{position:absolute;inset:0;padding:18px;overflow-y:auto;overflow-wrap:anywhere}
+.card.rolling .item{display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px;font-weight:500;overflow:hidden}
+.item.empty{color:#9aa0a6}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:var(--soft);font-size:12px;min-height:54px}
+.ghost{font:500 13px Roboto,Arial,sans-serif;border:1px solid var(--line);background:#fff;border-radius:20px;padding:8px 16px;color:var(--soft);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+#go{display:block;margin:22px auto 0;width:100%;max-width:340px;border:0;border-radius:30px;padding:15px;font:700 17px Roboto,Arial,sans-serif;color:#fff;background:var(--blue);box-shadow:0 5px 0 #2b65c4;cursor:pointer}
+#go:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #2b65c4}
+#meter{max-width:520px;margin:22px auto 0;text-align:center;visibility:hidden}
+#done{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums}
+#done small{font-size:20px;color:var(--soft);font-weight:400}
+#engine{text-align:center;margin-top:12px;font-size:12px;color:var(--soft)}
+#error{color:#c5221f;text-align:center;margin-top:14px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}textarea,#result{height:140px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g fill="none" stroke-width="8" stroke-linecap="round"><path stroke="#4285F4" d="M32 32C27 25 23 21 17 21C11 21 7 26 7 32"/><path stroke="#34A853" d="M7 32C7 38 11 43 17 43C23 43 27 39 32 32"/><path stroke="#FBBC05" d="M32 32C37 39 41 43 47 43C53 43 57 38 57 32"/><path stroke="#EA4335" d="M57 32C57 26 53 21 47 21C41 21 37 25 32 32"/></g></svg><h1><b>Infinit</b> Translator</h1></div>
+  <div class="spins">
+    <label for="count">Spins</label>
+    <div class="stepper" id="stepper">
+      <button id="up" aria-label="Augmenter">▲</button>
+      <input id="count" inputmode="numeric" maxlength="4" value="200">
+      <button id="down" aria-label="Diminuer">▼</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="grid">
+    <section class="card">
+      <div class="lang"><span class="flag">🇫🇷</span>Français</div>
+      <textarea id="input" maxlength="100" placeholder="Saisissez du texte" aria-label="Texte à traduire"></textarea>
+      <div class="foot"><button class="ghost" id="clear">Effacer</button><span id="chars">0 / 100</span></div>
+    </section>
+    <section class="card" id="out">
+      <div class="lang"><span class="flag" id="flag">🇫🇷</span><span id="langName">Français</span></div>
+      <div id="result" aria-live="polite"><div class="item empty">Traduction</div></div>
+      <div class="foot"><span></span><button class="ghost" id="copy" disabled>Copier</button></div>
+    </section>
+  </div>
+  <button id="go">Traduire</button>
+  <p id="engine"></p>
+  <p id="error" role="alert"></p>
+  <div id="meter"><div id="done">0</div></div>
+</main>
+<script>
+// Facultatif : ton adresse e-mail augmente le quota gratuit de MyMemory.
+// Attention : elle sera visible dans le code du site.
+const EMAIL = "";
+
+const LANGS = [
+  ["en","Anglais","🇬🇧"],
+  ["ja","Japonais","🇯🇵"],
+  ["ar","Arabe","🇸🇦"],
+  ["ru","Russe","🇷🇺"],
+  ["zh-CN","Chinois","🇨🇳"],
+  ["sw","Swahili","🇹🇿"],
+  ["fi","Finnois","🇫🇮"],
+  ["ko","Coréen","🇰🇷"],
+  ["el","Grec","🇬🇷"],
+  ["hi","Hindi","🇮🇳"],
+  ["hu","Hongrois","🇭🇺"],
+  ["th","Thaï","🇹🇭"],
+  ["tr","Turc","🇹🇷"],
+  ["he","Hébreu","🇮🇱"],
+  ["vi","Vietnamien","🇻🇳"],
+  ["is","Islandais","🇮🇸"],
+  ["cy","Gallois","🏴󠁧󠁢󠁷󠁬󠁳󠁿"],
+  ["zu","Zoulou","🇿🇦"],
+  ["ka","Géorgien","🇬🇪"],
+  ["hy","Arménien","🇦🇲"],
+  ["pl","Polonais","🇵🇱"],
+  ["id","Indonésien","🇮🇩"],
+  ["et","Estonien","🇪🇪"]
+];
+const FR = ["fr","Français","🇫🇷"];
+const SHOWN = 5;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let running = false, finalText = "", labelTimer;
+
+// Nombre réel de traductions : 100 → 25, 200 → 35, 300 → 43, plafond 50.
+const realHops = n => Math.max(10, Math.min(50, Math.round(2.5 * Math.sqrt(n))));
+
+// Traducteur intégré à Chrome / Edge (ordinateur) : sur l'appareil, sans quota.
+// Il ne charge que les paires avec l'anglais, qui sert de relais.
+const LOCAL = ["fr","ja","ar","ru","zh","ko","tr","hi"];
+const packs = {};
+let useLocal = false;
+
+function prepareLocal() { // à appeler directement au clic (exigé pour télécharger)
+  if (!("Translator" in self)) return Promise.resolve(false);
+  const pairs = LOCAL.flatMap(c => [[c, "en"], ["en", c]]);
+  return Promise.all(pairs.map(([a, b]) => {
+    const key = a + "|" + b;
+    packs[key] ||= Promise.resolve()
+      .then(() => self.Translator.create({ sourceLanguage: a, targetLanguage: b }));
+    packs[key].catch(() => delete packs[key]);
+    return packs[key];
+  })).then(() => true, () => false);
+}
+
+async function translateLocal(text, from, to) {
+  const code = c => c === "zh-CN" ? "zh" : c;
+  const run = async (t, a, b) => (await packs[a + "|" + b]).translate(t);
+  let out = text;
+  if (from !== "en" && to !== "en") out = await run(await run(out, code(from), "en"), "en", code(to));
+  else out = await run(out, code(from), code(to));
+  if (!out.trim()) throw new Error("echec");
+  return out.trim();
+}
+
+async function translate(text, from, to) {
+  if (useLocal) return translateLocal(text, from, to);
+  const url = new URL("https://api.mymemory.translated.net/get");
+  url.searchParams.set("q", text);
+  url.searchParams.set("langpair", from + "|" + to);
+  if (EMAIL) url.searchParams.set("de", EMAIL);
+  const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  if (res.status === 429) throw new Error("quota");
+  const data = await res.json();
+  const raw = data.responseData && data.responseData.translatedText;
+  if (Number(data.responseStatus) === 429 || /MYMEMORY WARNING/i.test(raw || "")) throw new Error("quota");
+  if (Number(data.responseStatus) !== 200 || !raw) throw new Error("echec");
+  const clean = new DOMParser().parseFromString(raw, "text/html").body.textContent.trim();
+  if (!clean || new TextEncoder().encode(clean).length > 480) throw new Error("echec");
+  return clean;
+}
+
+function shuffled() {
+  const a = LANGS.filter(l => !useLocal || l[0] === "en" || LOCAL.includes(l[0] === "zh-CN" ? "zh" : l[0]));
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Rouleau de machine à sous : le nouveau texte arrive par le haut, l'ancien sort par le bas.
+function roll(text, lang, ms, easing = "linear", cls = "") {
+  const box = $("result");
+  while (box.children.length > 1) box.firstChild.remove();
+  const old = box.firstChild;
+  const item = document.createElement("div");
+  item.className = "item " + cls;
+  item.textContent = text;
+  item.dir = "auto";
+  box.append(item);
+  // Le drapeau change quand le nouveau texte arrive au centre.
+  clearTimeout(labelTimer);
+  labelTimer = setTimeout(() => { $("langName").textContent = lang[1]; $("flag").textContent = lang[2]; }, ms / 2);
+  if (old) old.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(55%)", opacity: 0.15 }], { duration: ms, easing, fill: "forwards" })
+    .finished.then(() => old.remove()).catch(() => {});
+  return item.animate([{ transform: "translateY(-55%)", opacity: 0.15, filter: "blur(1px)" }, { transform: "translateY(0)", opacity: 1, filter: "blur(0)" }], { duration: ms, easing }).finished.catch(() => {});
+}
+
+function reset() {
+  clearTimeout(labelTimer);
+  finalText = "";
+  $("out").classList.remove("rolling");
+  $("result").innerHTML = '<div class="item empty">Traduction</div>';
+  $("langName").textContent = FR[1];
+  $("flag").textContent = FR[2];
+  $("copy").disabled = true;
+}
+
+function setCount(value, total) {
+  const small = document.createElement("small");
+  small.textContent = " / " + total;
+  $("done").replaceChildren(String(value), small);
+}
+
+const clamp = n => Math.max(10, Math.min(9999, n || 200));
+const nudge = d => { if (!running) $("count").value = clamp((parseInt($("count").value, 10) || 200) + d); };
+
+const same = (a, b) => {
+  const n = s => s.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
+  return n(a) === n(b);
+};
+
+async function spin() {
+  const start = $("input").value.trim();
+  $("error").textContent = "";
+  if (!start) { $("error").textContent = "Écris d'abord un mot ou une phrase."; return; }
+  const total = clamp(parseInt($("count").value, 10));
+  $("count").value = total;
+  running = true;
+  const ready = prepareLocal();
+  document.querySelectorAll("#up, #down, #count, #go, #input, #clear, #copy").forEach(e => e.disabled = true);
+  $("out").classList.add("rolling");
+  $("meter").style.visibility = "visible";
+
+  // Si les packs ne sont pas prêts en 3 s (premier téléchargement), on passe par MyMemory.
+  useLocal = await Promise.race([ready, sleep(3000).then(() => false)]);
+  $("engine").textContent = useLocal ? "⚡ Traducteur intégré au navigateur" : "Traduction en ligne (MyMemory)";
+  const hops = realHops(total);
+  let queue = [], text = start, lang = "fr", shown = 0, target = 0, fails = 0, success = 0;
+  setCount(0, total);
+  // Le rouleau tourne sans arrêt avec les traductions déjà obtenues.
+  const pool = [[start, FR]];
+  let spinning = true, turn = 0, speed = 60;
+  const launched = Date.now();
+  const nextItem = () => pool.length > 1 ? pool[1 + turn++ % (pool.length - 1)] : pool[0];
+  const reel = (async () => {
+    while (spinning) {
+      const [t, l] = nextItem();
+      await roll(t, l, speed); // très rapide au lancement
+    }
+  })();
+  const stopReel = async () => { spinning = false; await reel; };
+  // Le compteur affiché grimpe en continu, indépendamment des vraies traductions.
+  const ticker = setInterval(() => {
+    if (shown < target) { shown += Math.max(1, Math.min(Math.ceil((target - shown) / 8), Math.ceil(total / 60))); setCount(Math.min(shown, target), total); shown = Math.min(shown, target); }
+  }, 40);
+
+  try {
+    const step = async () => {
+      if (!queue.length) queue = shuffled().filter(l => l[0] !== lang);
+      const next = queue.pop(), code = next[0];
+      try {
+        text = await translate(text, lang, code);
+        lang = code; fails = 0; success++;
+        // L'animation ne montre que 5 langues, la chaîne réelle les parcourt toutes.
+        if (pool.length <= SHOWN) pool.push([text, next]);
+        if (pool.length === 2 && pool[0][1] === FR) turn = 1;
+      } catch (e) {
+        if (e.message === "quota" || ++fails >= 5) throw e;
+      }
+    };
+    const backToFrench = async () => {
+      if (lang === "fr") return;
+      text = await translate(text, lang, "fr");
+      lang = "fr";
+    };
+
+    for (let i = 0; i < hops; i++) {
+      target = Math.round(total * 0.75 * (i + 1) / hops);
+      speed = 60 + 50 * (i + 1) / hops;
+      await step();
+    }
+    await backToFrench();
+    // Si on retombe sur le texte de départ, on repart pour quelques tours.
+    for (let extra = 0; extra < 3 && same(text, start); extra++) {
+      for (let i = 0; i < 4; i++) await step();
+      await backToFrench();
+    }
+    if (!success) throw new Error("echec");
+
+    // Au moins 2 s à pleine vitesse, même si le service répond instantanément.
+    await sleep(Math.max(0, 2000 - (Date.now() - launched)));
+    await stopReel();
+    // Roulette : chaque cran est un peu plus lent que le précédent.
+    const slowdown = [125, 145, 170, 200, 240, 290, 350, 430, 530];
+    for (const [i, ms] of slowdown.entries()) {
+      target = Math.round(total * (0.75 + 0.25 * (i + 1) / slowdown.length));
+      const [t, l] = nextItem();
+      await roll(t, l, ms);
+    }
+    while (shown < total) await sleep(40);
+    await roll(text, FR, 850, "cubic-bezier(.2,1.5,.4,1)");
+    $("out").classList.remove("rolling");
+    finalText = text;
+    $("copy").disabled = false;
+  } catch (e) {
+    await stopReel();
+    reset();
+    $("meter").style.visibility = "hidden";
+    $("error").textContent = e.message === "quota"
+      ? "Quota gratuit du jour atteint. Réessaie demain."
+      : "Le service de traduction ne répond pas. Vérifie ta connexion et réessaie.";
+  } finally {
+    clearInterval(ticker);
+    running = false;
+    spinning = false;
+    document.querySelectorAll("#up, #down, #count, #go, #input, #clear").forEach(e => e.disabled = false);
+  }
+}
+
+$("up").onclick = () => nudge(10);
+$("down").onclick = () => nudge(-10);
+$("count").oninput = () => $("count").value = $("count").value.replace(/\D/g, "");
+$("count").onchange = () => $("count").value = clamp(parseInt($("count").value, 10));
+// Molette à la souris, glissement vertical au doigt.
+$("stepper").addEventListener("wheel", e => { e.preventDefault(); nudge(e.deltaY < 0 ? 10 : -10); }, { passive: false });
+let dragY = null;
+$("stepper").onpointerdown = e => dragY = e.clientY;
+$("stepper").onpointermove = e => {
+  if (dragY !== null && Math.abs(e.clientY - dragY) > 12) { nudge(e.clientY < dragY ? 10 : -10); dragY = e.clientY; }
+};
+window.onpointerup = window.onpointercancel = () => dragY = null;
+$("input").oninput = () => $("chars").textContent = $("input").value.length + " / 100";
+$("input").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!running) spin(); } };
+$("go").onclick = spin;
+$("clear").onclick = () => {
+  $("input").value = ""; $("input").oninput();
+  reset();
+  $("meter").style.visibility = "hidden"; $("error").textContent = "";
+};
+$("copy").onclick = () => navigator.clipboard.writeText(finalText)
+  .then(() => { $("copy").textContent = "Copié"; setTimeout(() => $("copy").textContent = "Copier", 1500); })
+  .catch(() => $("error").textContent = "Copie impossible, sélectionne le texte à la main.");
+</script>
+</body>
+</html>

@@ -306,7 +306,8 @@ async function spin() {
       const next = queue.pop(), code = next[0];
       try {
         // Le mot à mot fait gonfler la phrase : trop longue, on la traduit d'un bloc pour la resserrer.
-        const big = text.length > start.length * 2 + 30;
+        // Mot seul : limite stricte, sinon le résultat devient une phrase entière.
+        const big = text.length > (/\s/.test(start) ? start.length * 2 + 30 : 25);
         // Un mot seul n'a pas de contexte à perdre : seul le sens tiré au hasard le fait dériver, donc plus souvent.
         const alt = /\s/.test(text) ? success % 4 === 3 : success % 2 === 1;
         text = await translate(text, lang, code, big ? "whole" : alt ? "alt" : undefined);
